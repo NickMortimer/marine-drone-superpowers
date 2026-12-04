@@ -16,7 +16,8 @@ Commands:
   python georef.py project detections.csv --pose-csv pose.csv -o positions.csv
 
 detections.csv: columns image, u, v (pixel x right, y down, full-resolution image). Extra columns are kept.
-Output adds easting, northing (metres, in --crs), crs, h (projection height used), flight, line.
+Output adds easting, northing (metres, in --crs), crs, h (projection height used), flight, line, time,
+cam_easting, cam_northing (camera position, for grouping and the height check).
 Requires numpy, pandas, pyproj, Pillow.
 """
 from __future__ import annotations
@@ -278,7 +279,10 @@ def main(argv=None) -> int:
     m["easting"] = np.nan; m["northing"] = np.nan
     de, dn = project(m.u.values[ok].astype(float), m.v.values[ok].astype(float), m[ok], m.h.values[ok])
     m.loc[ok, "easting"], m.loc[ok, "northing"] = m.cam_e[ok] + de, m.cam_n[ok] + dn
-    m[list(det.columns) + ["easting", "northing", "crs", "h", "flight", "line"]].to_csv(a.out, index=False)
+    m = m.rename(columns={"cam_e": "cam_easting", "cam_n": "cam_northing"})
+    keep = list(det.columns) + ["easting", "northing", "crs", "h", "flight", "line"]
+    keep += [c for c in ("time", "cam_easting", "cam_northing") if c in m.columns and c not in keep]
+    m[keep].to_csv(a.out, index=False)
     print(f"{ok.sum()} positions -> {a.out} ({t.crs.iloc[0]}); per-flight dh: "
           + ", ".join(f"{k}: {v:+.2f} m" for k, v in t.groupby('flight').dh.first().items()))
     return 0

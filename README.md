@@ -7,6 +7,7 @@ plain Python.
 | Skill | What it does |
 |---|---|
 | [direct-georeferencing](skills/direct-georeferencing/SKILL.md) | Turns pixel positions of detections in drone photos (any drone) into ground coordinates from camera pose alone. Covers reading pose from EXIF/XMP or logs, checking conventions, fixing projection height, and counting unique animals. |
+| [grouping-drone-sightings](skills/grouping-drone-sightings/SKILL.md) | Groups sightings of the same animal across overlapping photos into a count of unique animals: height-drift check, photo-to-photo linking within flight lines, same-photo rule, and a range for repeats between neighbouring lines. |
 
 ## Install
 
@@ -22,7 +23,7 @@ Or copy one skill by hand: `cp -r skills/direct-georeferencing ~/.claude/skills/
 **Claude app / claude.ai:** run `./build.sh`, then upload `dist/<skill>.skill` in Settings → Capabilities
 (skills must be enabled for your account or organisation).
 
-**No Claude:** `pip install numpy pandas pyproj pillow`, then run the scripts in `skills/*/scripts/`.
+**No Claude:** `pip install numpy pandas scipy pyproj pillow`, then run the scripts in `skills/*/scripts/`.
 
 ## Adding a skill
 

@@ -118,14 +118,10 @@ Fix it, best first:
 
 ## Using positions to count unique animals
 
-- Group photos into flights (gaps > 60 s) and flight lines (straight runs; break on a direction reversal or a gap
-  > 8 s). The script adds `flight` and `line` columns.
-- Link or cluster positions **within a flight line** (e.g. MeanShift with a ~10 m bandwidth). A different line
-  passes over the same spot minutes later; the animal may have moved, so don't merge across lines without care.
-- **Looks in the same photo are always different animals**, however close. A cluster containing two looks from one
-  frame holds at least two animals.
-- Count clusters, not time groups: averaging all cluster centres in a time window into one point undercounts badly
-  (one past pipeline reported 710 turtles where its own clusters held 1,234).
+Use the **grouping-drone-sightings** skill (`../grouping-drone-sightings/`). In short: fix the height first
+(positions drifting forward with the drone are a height error, not noise), link looks photo to photo within each
+flight line, never merge two looks from one photo, and report neighbouring-line repeats as a range. `project`
+writes the `time`, `cam_easting`, `cam_northing`, `flight` and `line` columns its script needs.
 
 ## Using the script
 
@@ -142,7 +138,8 @@ python scripts/georef.py project detections.csv --pose-csv pose.csv --ellipsoid 
 - `detections.csv`: `image`, `u`, `v` (full-resolution pixels; use box centres for detectors). Extra columns are
   carried through.
 - `heights.csv`: `image`, `ellipsoid_h`.
-- Output adds `easting`, `northing`, `crs`, `h` (projection height used), `flight`, `line`, and prints the
+- Output adds `easting`, `northing`, `crs`, `h` (projection height used), `flight`, `line`, `time`,
+  `cam_easting`, `cam_northing`, and prints the
   per-flight height correction. Sanity-check it against Step 3 before using the positions.
 - For a new platform, write a small converter from its tags or log to the pose table, then verify (Step 3). Add a
   reader to the script only once its conventions are confirmed.
