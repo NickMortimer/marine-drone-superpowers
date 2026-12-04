@@ -19,7 +19,7 @@ Inputs this skill expects (any equivalent works):
 
 ## The report: these parts, in this order
 
-Every report, short or long, has all seven. A one-page summary just makes each part one or two lines.
+Every report, short or long, has all eight. A one-page summary just makes each part one or two lines.
 
 1. **Headline count as a range.** Per survey and for the trip: `total − max_possible_repeats` to `total`
    (from the grouping summary). Sum the low ends and the high ends separately for the trip; a trip
@@ -29,19 +29,47 @@ Every report, short or long, has all seven. A one-page summary just makes each p
    flagged for glare, blur or sea state), and images logged / found / nadir. Density divides by **usable**
    area if you have it, else imaged area; say which. Never the planned area. If usable area is estimated
    (e.g. imaged × (1 − glare-flagged fraction of frames)), give the formula and call it an estimate.
-3. **Per-survey table.** Survey, date, range, area used, density range, flag. A survey with no animals
+3. **Conditions.** Wind and visible bottom per survey, with what each can and can't tell (next section).
+   Use them to judge zeros and deep/surface splits; never to scale counts.
+4. **Per-survey table.** Survey, date, range, area used, density range, flag. A survey with no animals
    shows **0**, never a blank or NaN, and its flag says whether the zero is reliable (good coverage, low
    glare) or not (poor coverage, heavy glare: "not surveyed adequately", density not reported).
-4. **Detection and review.** Detector and version, score threshold, recall on which held-out set, who
+5. **Detection and review.** Detector and version, score threshold, recall on which held-out set, who
    reviewed and how much. A recall-corrected figure, if given at all, goes here, labelled, never in the
    headline.
-5. **Settings, verbatim.** Copy every setting from the summary files: gate, max_gap, score threshold,
+6. **Settings, verbatim.** Copy every setting from the summary files: gate, max_gap, score threshold,
    height correction, overlap radius. A count without its settings can't be compared with next year's.
-6. **Flags and re-fly list, with the rule.** State the rule before the list, e.g. "re-fly if usable area <
+7. **Flags and re-fly list, with the rule.** State the rule before the list, e.g. "re-fly if usable area <
    60 % of planned or glare-flagged > 25 %". Use the project's rule if it has one; if you set one, say so.
-7. **What the numbers can't say.** No availability (diving) or perception correction, so not an abundance
+8. **What the numbers can't say.** No availability (diving) or perception correction, so not an abundance
    estimate. Do **not** put a Poisson or other sampling interval on a minimum count: the uncertainty that
    matters is the repeat range, missed area and detection, which a count interval doesn't describe.
+
+## Survey conditions: wind and visible bottom
+
+Both come from data every survey already has. `scripts/survey_conditions.py` computes them:
+
+```bash
+python scripts/survey_conditions.py wind   META.csv -o cond/           # metadata only, seconds
+python scripts/survey_conditions.py bottom META.csv IMAGES/ -o cond/   # overlapping photo pairs, minutes
+python scripts/survey_conditions.py selftest
+```
+
+| Measure | What it is | What it is not |
+|---|---|---|
+| **Tilt wind** (`wind.json`) | Wind speed and direction at **flight height**, from how far the airframe leans against its ground velocity (fitted per battery). Lines flown in opposite directions should agree. | Not surface wind (expect it ~25 % lower at 10 m), and not sea state: swell, fetch and recent wind roughen the sea too. Report as "wind at N m from airframe tilt". |
+| **Visible bottom** (`bottom.json`) | Share of each photo where the same seabed texture matches between two overlapping looks. `share_ge_0_5` = share of photo pairs where at least half the frame sees the bottom. | Not water clarity on its own: it falls with **depth** and on **featureless sand**, too. Comparable for the same area across days; **between different areas it mixes clarity, depth and bottom type** unless you have bathymetry (LiDAR) to separate them. Not a depth in metres. |
+
+How to use them:
+
+- Report both in a conditions table beside density, with `share_ge_0_5` (not only the median): a good median
+  with a low share means much of the survey couldn't be seen into. Optionally "area seen to the bottom" =
+  usable ha × `share_ge_0_5`.
+- A zero is only reliable if the bottom was visible over most of the area and the wind was light; say which.
+  A low visible-bottom share also makes a low *deep*-animal count uninformative, even with low glare.
+- With a handful of surveys, don't claim conditions explain density differences; say whether they could.
+- If the report sets condition limits for re-flying (e.g. wind > 8 m/s, `share_ge_0_5` < 0.3), state them as
+  the project's rule or as your judgement, as for the other limits.
 
 ## Locations: shared copy vs internal copy
 
@@ -76,6 +104,7 @@ without the numbers.
 - [ ] Headline is a range, trip range = sum of lows to sum of highs
 - [ ] Area used for density is named, and isn't the planned area
 - [ ] Zero surveys show 0 and a reliability flag; unreliable zeros have no density
+- [ ] Conditions table: tilt wind labelled with its height; visible bottom with `share_ge_0_5`; not compared across areas as clarity
 - [ ] All settings copied from the summary files
 - [ ] Re-fly rule stated before the list
 - [ ] No sampling interval on the count; limits section present
