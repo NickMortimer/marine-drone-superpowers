@@ -1,0 +1,9 @@
+dist/
+__pycache__/
+*.pyc
+.venv/
+# never commit survey data or positions
+*.csv
+*.jpg
+*.JPG
+*.tif

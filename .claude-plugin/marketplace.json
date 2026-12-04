@@ -1,0 +1,11 @@
+{
+  "name": "marine-drone-superpowers",
+  "owner": { "name": "Nick Mortimer" },
+  "plugins": [
+    {
+      "name": "marine-drone-superpowers",
+      "source": "./",
+      "description": "Skills for marine drone surveys: georeferencing detections, counting animals, and handling survey imagery."
+    }
+  ]
+}
