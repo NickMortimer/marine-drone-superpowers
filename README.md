@@ -8,6 +8,7 @@ plain Python.
 |---|---|
 | [direct-georeferencing](skills/direct-georeferencing/SKILL.md) | Turns pixel positions of detections in drone photos (any drone) into ground coordinates from camera pose alone. Covers reading pose from EXIF/XMP or logs, checking conventions, fixing projection height, and counting unique animals. |
 | [grouping-drone-sightings](skills/grouping-drone-sightings/SKILL.md) | Groups sightings of the same animal across overlapping photos into a count of unique animals: height-drift check, photo-to-photo linking within flight lines, same-photo rule, and a range for repeats between neighbouring lines. |
+| [developing-drone-detectors](skills/developing-drone-detectors/SKILL.md) | Training and evaluating detectors for drone survey photos: sealing blind surveys and splitting by site, recall at matched false alarms per group on the same frames, seeds, incomplete human marks, measuring the training set against the target before changing the model. `recall_at_fa.py` compares runs. |
 
 ## Install
 
