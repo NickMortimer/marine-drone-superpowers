@@ -15,8 +15,14 @@ Input: georeferenced looks (image, time, easting, northing, camera position). Th
 skill produces them (`georef.py project` writes every column needed here).
 
 ```bash
-python scripts/group_sightings.py positions.csv -o grouped/        # defaults: --gate 4 --max-gap 1
+python scripts/group_sightings.py positions.csv --photos photos.csv -o grouped/   # defaults: --gate 4 --max-gap 1
+python scripts/group_sightings.py --selftest                                     # built-in checks
 ```
+
+`photos.csv` lists **every photo of the survey**, with or without detections: `image`, `time`, `cam_easting`,
+`cam_northing` (or `lat`, `lon`, as in georef.py's `pose.csv`; the CRS then comes from `positions.csv`). It makes
+`max_gap` count photos with no detection too. Without it the photos are taken from the looks alone, `max_gap` then
+counts only photos that have looks (a miss over empty photos looks shorter than it is), and a warning is printed.
 
 It writes `looks.csv` (look → animal), `animals.csv`, and `summary.json`: counts per line, the height check,
 the between-line range, and every setting.
@@ -40,7 +46,7 @@ varies with flying height and speed from survey to survey.
 
 Within one straight line the photos are a time sequence. Link each photo's looks to the live tracks from the
 previous photos with a one-to-one assignment on ground distance (Hungarian), accepting a pair only within the
-**gate**. A track survives `max_gap` photos without a look (dives, glare, missed detections). Each track is one
+**gate**. A track survives `max_gap` photos without a look (counted over all photos in `photos.csv`) (dives, glare, missed detections). Each track is one
 animal.
 
 Why this beats clustering all looks at once: linking compares positions **one photo apart**, where drift and
