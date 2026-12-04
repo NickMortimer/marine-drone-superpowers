@@ -7,7 +7,7 @@ plain Python.
 | Skill | What it does |
 |---|---|
 | [direct-georeferencing](skills/direct-georeferencing/SKILL.md) | Turns pixel positions of detections in drone photos (any drone) into ground coordinates from camera pose alone. Covers reading pose from EXIF/XMP or logs, checking conventions, fixing projection height, and counting unique animals. |
-| [grouping-drone-sightings](skills/grouping-drone-sightings/SKILL.md) | Groups sightings of the same animal across overlapping photos into a count of unique animals: height-drift check, photo-to-photo linking within flight lines, same-photo rule, and a range for repeats between neighbouring lines. |
+| [grouping-drone-sightings](skills/grouping-drone-sightings/SKILL.md) | Groups sightings of the same animal across overlapping photos into a count of unique animals: height-drift check and automatic correction, photo-to-photo linking within flight lines, tracks kept open while the animal is still in view, species/class labels as a tie-breaker, same-photo rule, and a range for repeats between neighbouring lines. |
 
 ## Install
 
