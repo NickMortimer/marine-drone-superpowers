@@ -165,8 +165,13 @@ def add_flights_and_lines(t: pd.DataFrame, gap_s: float = 60.0) -> pd.DataFrame:
         t["line"] = 0
         return t
     v = np.c_[np.gradient(t.cam_e.values), np.gradient(t.cam_n.values)]
-    ang = np.degrees(np.arctan2(v[:, 0], v[:, 1])); ang = np.where(ang < 0, ang + 180, ang)
-    ax = np.radians(np.nanmedian(ang)); d = np.sign(v @ np.array([np.sin(ax), np.cos(ax)]))
+    # Direction-free axis = axial mean (headings near 0 and 180 agree; a plain median of angles % 180
+    # splits north-south lines). Hover steps (no movement) carry no heading and keep the previous direction.
+    moved = np.hypot(v[:, 0], v[:, 1]) > 0
+    th = np.arctan2(v[moved, 0], v[moved, 1])
+    ax = 0.5 * np.arctan2(np.sin(2 * th).sum(), np.cos(2 * th).sum()) if moved.any() else 0.0
+    d = np.sign(v @ np.array([np.sin(ax), np.cos(ax)]))
+    d = pd.Series(np.where(d == 0, np.nan, d)).ffill().bfill().fillna(1).values
     t["line"] = np.cumsum(np.r_[0, (d[1:] != d[:-1]) | (dt[1:] > 8)])
     return t
 

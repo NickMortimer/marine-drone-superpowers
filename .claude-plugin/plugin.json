@@ -1,6 +1,6 @@
 {
   "name": "marine-drone-superpowers",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Skills for marine drone surveys: georeferencing detections, counting animals, and handling survey imagery.",
   "author": {
     "name": "Nick Mortimer"
