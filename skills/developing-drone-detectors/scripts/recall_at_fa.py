@@ -5,19 +5,23 @@
 
 reference.csv: image, x, y, group          one row per marked animal (point, full-res pixels);
                                            group = subgroup to report (e.g. deep/surface); optional
-dets_*.csv:    image, x1, y1, x2, y2, score  one row per detection; the file stem names the run.
+dets_*.csv:    image, x1, y1, x2, y2, score  one row per detection; the file stem names the run
+               (folder/stem when two files share a stem). Runs named <recipe>_s1, <recipe>_s2 ...
+               are seeds of one recipe: the report gives mean, min and max recall per recipe.
                Write every frame the run processed: a frame with no detections gets one row with
                empty x1..score, otherwise it can't be told apart from a frame the run never reached.
 
 A reference point is found when an unused detection box, grown by --grow px on each side, contains it
 (highest score first). Detections that find nothing are false alarms. Only images present in EVERY
-detection file are scored, so runs are always compared on the same frames; the report says how many.
+detection file are scored, so runs are always compared on the same frames; the report says how many,
+and how many reference points fell outside them. Image names must be written the same way in every file.
 Requires numpy, pandas.
 """
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -57,7 +61,43 @@ def curve(found, fa, n_frames, fa_levels):
             if (fa >= t).sum() / n_frames > lvl:
                 break
             best = (float((found >= t).mean()) if len(found) else 0.0, float(t))
-        out[str(lvl)] = {"recall": round(best[0], 3), "threshold": None if best[1] is None else round(best[1], 3)}
+        out[f"{lvl:g}"] = {"recall": round(best[0], 3), "threshold": None if best[1] is None else round(best[1], 3)}
+    return out
+
+
+SEED = re.compile(r"^(.+)[_-](?:s|seed)\d+$")
+
+
+def run_names(paths: list[Path]) -> list[str]:
+    """File stem names the run; runs whose files share a stem are named folder/stem instead."""
+    stems = [p.stem for p in paths]
+    names = [f"{p.parent.name}/{p.stem}" if stems.count(p.stem) > 1 else p.stem for p in paths]
+    dup = sorted({n for n in names if names.count(n) > 1})
+    if dup:
+        sys.exit(f"detection files with the same name ({', '.join(dup)}): rename them so each run is distinct")
+    return names
+
+
+def recipe_of(name: str) -> str:
+    """poly_s1, poly_s2, poly-seed3 are seeds of recipe 'poly'; a name with no seed suffix is its own recipe."""
+    m = SEED.match(name)
+    return m.group(1) if m else name
+
+
+def summarise_recipes(runs: dict) -> dict:
+    """Mean and range of recall over the seeds of each recipe, per group and false-alarm level."""
+    by = {}
+    for name in runs:
+        by.setdefault(recipe_of(name), []).append(name)
+    out = {}
+    for recipe, names in by.items():
+        res = {"runs": names}
+        for g in runs[names[0]]:
+            res[g] = {}
+            for lvl in runs[names[0]][g]:
+                r = [runs[n][g][lvl]["recall"] for n in names]
+                res[g][lvl] = {"mean": round(float(np.mean(r)), 3), "min": min(r), "max": max(r)}
+        out[recipe] = res
     return out
 
 
@@ -70,15 +110,22 @@ def main(argv=None) -> int:
     ap.add_argument("-o", "--out", type=Path)
     a = ap.parse_args(argv)
 
-    ref = pd.read_csv(a.reference)
+    ref = pd.read_csv(a.reference, dtype={"image": str})
     if "group" not in ref:
         ref["group"] = "all"
-    runs = {p.stem: pd.read_csv(p) for p in a.dets}
+    ref["group"] = ref.group.fillna("ungrouped").astype(str)
+    runs = {n: pd.read_csv(p, dtype={"image": str}) for n, p in zip(run_names(a.dets), a.dets)}
     common = set.intersection(*(set(d.image) for d in runs.values()))
     if not common:
         sys.exit("no image appears in every detection file")
+    n_ref = len(ref)
     ref = ref[ref.image.isin(common)]
+    if n_ref and ref.empty:
+        sys.exit("no reference image name matches the detection files "
+                 f"(reference e.g. {pd.read_csv(a.reference, dtype={'image': str}).image.iloc[0]!r}, "
+                 f"detections e.g. {sorted(common)[0]!r}): use the same image naming in both")
     report = {"frames_compared": len(common), "reference_points": ref.group.value_counts().to_dict(),
+              "reference_points_outside_compared_frames": n_ref - len(ref),
               "grow_px": a.grow, "runs": {}}
     for name, d in runs.items():
         d = d[d.image.isin(common)]
@@ -89,6 +136,7 @@ def main(argv=None) -> int:
             m = (ref.group == g).values
             res[g] = curve(found[m], fa, len(common), a.fa)
         report["runs"][name] = res
+    report["recipes"] = summarise_recipes(report["runs"])
     txt = json.dumps(report, indent=2)
     if a.out:
         a.out.write_text(txt)

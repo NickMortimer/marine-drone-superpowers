@@ -12,16 +12,47 @@ measure the training set against the target, then train.
 
 ## 1. Seal and split before any training code exists
 
-- **Blind test surveys** (the ones a human counted, which the paper compares against) are sealed: no training,
-  validation, checkpoint picking, threshold tuning, active-learning queries, or *opening the folder*. Derived
-  files (crops, old training sets, old weights trained on them) are sealed too. Record the seal in a denylist and
-  make every loader refuse it.
+The paper compares the model with a human on surveys the model has never learned from. **The seal is about
+information flow, not folder access: nothing learned from a sealed survey may reach the model, or any choice made
+about the model, until the comparison is run.**
+
+| Feeds back into the model (never) | Does not feed back (allowed, logged, owner's decision) |
+|---|---|
+| Training or validating on sealed photos, marks, crops, thumbnails, old detections, or weights from a model trained on them | Running a **frozen** model on sealed surveys for the comparison itself |
+| Choosing a checkpoint, threshold, recipe or "which model to publish" from sealed results | Using a frozen model's scores only to **select** photos or slices for blind human review (record each one's chance of selection; reviewers never see boxes or scores) |
+| Steering the training set from sealed facts ("the sealed surveys are mostly deep turtles, add deep turtles"), including counts, summaries and plots an agent prints in passing | **Releasing** a survey from the sealed set for development: recorded, never trained on, never counted as blind again |
+
+- Keep the seal as a denylist that every loader checks. Start any scan from the survey manifest filtered by the
+  denylist, never from a glob of the survey root; folders of derived files (thumbnails, crops) mix sealed and
+  open surveys, so filter them the same way.
+- Log each sanctioned use: date, model hash, what left the sealed data, what it was used for. If something
+  else was read by mistake, log what was read, what was shown and whether it could have influenced a choice;
+  the data owner decides what follows.
 - **One animal on one side.** The same animal appears in several overlapping photos, on the next flight line,
   and at the same site on other days. Split **by site**, not by photo, crop or survey. A survey from a sealed
   survey's site that is used for training is reported separately in the comparison.
-- Keep one **pipeline-test survey**: well marked, never trained on, used to score every run with one fixed script.
-  It is for development; the blind surveys are for the paper, once.
+- Keep **pipeline-test surveys**: well marked, never trained on, used to score every run with one fixed script.
+  Every choice gets tuned on them, so their numbers are development numbers, not held-out results; with only
+  one, expect to have fitted its site, season and water. Two or more, from different sites, is better.
 - Write the split once. New surveys join their site's side; new sites go to train.
+
+### The sealed set is spent one tranche at a time
+
+A model is **frozen before** it meets sealed data (weights hashed, threshold and grouping settings fixed on the
+pipeline-test surveys, training manifest checked against the denylist). Its result is reported as it comes.
+The next model cannot be built from what that result showed and then scored on the same surveys as if blind.
+
+1. Before the first comparison, divide the sealed surveys into **tranches by site**. Tranche A is for the
+   first model; the rest stay closed.
+2. Develop on open data and the pipeline-test surveys only. Freeze. Run tranche A once. Report.
+3. Tranche A is now spent. **Retire it into training** (its human marks are new labelled data) or keep it as
+   an extra development survey. This is how sealed data makes the next model better.
+4. Develop the next model. Freeze. Run it, and the earlier frozen models, on tranche B: a like-for-like
+   comparison of models and human on surveys none of them has seen.
+5. New field surveys with new human marks refill the sealed set.
+
+With no tranche left, a later model scored on spent surveys is reported as such, with the number of earlier
+looks at them stated.
 
 ## 2. Evaluate so that two runs can be compared
 
@@ -35,9 +66,10 @@ A single number at a fixed confidence threshold is not a comparison: runs sit at
 | **≥ 2 seeds per recipe** before claiming a gain | Seed-to-seed spread of 5–10 recall points on a few hundred targets is normal and larger than most recipe changes |
 | Match point marks with a fixed rule (box grown a few px contains the point, one point per box) | Same rule for every run, written in the script |
 
-`scripts/recall_at_fa.py reference.csv runA.csv runB.csv ...` does all five (common frames only, per group,
-recall at each false-alarm level). Each run must write every frame it processed, including frames with no
-detections; otherwise an unfinished run looks like a clean one.
+`scripts/recall_at_fa.py reference.csv poly_s1.csv poly_s2.csv box_s1.csv ...` does all five (common frames
+only, per group, recall at each false-alarm level; files named `<recipe>_s<N>` are reported together as mean,
+min and max over seeds). Each run must write every frame it processed, including frames with no detections;
+otherwise an unfinished run looks like a clean one. Use the same image naming in every file.
 
 ## 3. Human marks are not complete truth
 
@@ -65,6 +97,8 @@ turtles in training vs 366 in the test survey). Compare distributions directly:
   seed noise.
 - Add **confusers** the model fires on (rays, sharks, dugongs, people, boats, rocks, glint) as negatives or their
   own classes; find them by scoring detections against other-class marks.
+- **Oversampling** a weak group (a substrate, deep targets) can raise its recall at matched false alarms, but
+  it also moves the operating point; confirm with a second seed like any other recipe change.
 - **Blank tiles** shift the operating point (fewer false alarms at a given threshold) and did not cost recall at
   matched false alarms. Check blanks for unmarked targets with a high-recall model before using them.
 
@@ -80,12 +114,19 @@ turtles in training vs 366 in the test survey). Compare distributions directly:
   not the model, is often the cost.
 - Keep a results table per run: recipe, training set counts by group, seeds, matched-false-alarm recall per
   group, frames compared.
+- Build, train, predict and scoring scripts go in version control with the run, not in a scratch folder: a
+  result nobody can rebuild is not a result, and the frozen model's provenance depends on them.
 
 ## 6. From detections to counts
 
 Per-frame recall is not a count. Georeference detections (**direct-georeferencing** skill; fix the projection
 height first) and group looks into animals (**grouping-drone-sightings** skill). Apply the same grouping to the
 human marks before comparing totals.
+
+Score **per animal** as well as per frame. An animal is seen in several photos and needs to be found only once,
+so per-animal recall runs well above per-frame recall (one survey: 96% of animals at a threshold where 63% of
+deep per-frame marks were found). The model's grouped locations are a **review list**, not a count: most are
+false alarms. Compare runs by animals found against locations a person must review.
 
 ## Quick reference
 
@@ -102,7 +143,10 @@ human marks before comparing totals.
 ## Common mistakes
 
 - Splitting by photo or survey: the same animals sit on both sides.
-- Tuning anything (threshold, NMS, dedup radius) on the blind surveys, or listing their files "just to check".
+- Tuning anything (threshold, NMS, dedup radius) on the blind surveys, or printing counts or summaries of their
+  marks "just to check": a summary that shapes the next training set is a leak.
+- Improving a model after seeing its blind result and scoring it on the same surveys as blind.
+- Quoting pipeline-test numbers as held-out performance.
 - Declaring polygons/blanks/backbone better from one seed at one threshold.
 - Listing possible causes of low recall without counting the training set first.
 - Treating an exhaustive validation set as achievable from per-photo marks; plan for incomplete references.
