@@ -276,7 +276,15 @@ around each mark, score 1). `source` is provenance only and may hold several val
 **Blind adjudication covers disagreements in both directions**: locations only the human marked and locations
 only a model found are adjudicated the same way, without showing who found them. Locations both found are
 accepted. Until adjudicated, a human-only mark counts as a known animal (reviewed human marks were precise:
-7 of 532 changed on review) and a model-only detection as unreviewed.
+7 of 532 changed on review) and a model-only detection as unreviewed. *(Confirmed by Nick: a turtle found only
+by the human needs checking.)*
+
+Order of work (Nick's): run **all** candidate models first, then build the adjudication list in one go: human
+marks that no model found, plus model detections with no human mark, mixed together and shown without their
+source. "Found by a model" means a detection at or above a score floor that is written down before the run
+(the frozen operating threshold, or a lower declared floor); without a stated floor almost every mark is
+"found" by some low-score detection. A small random sample of locations both found is adjudicated as well, to
+check the "both found, accepted" shortcut.
 
 **People.** The blind marks for a survey are made by someone who has not done the per-survey loop review on
 that survey, or are finished before that loop starts.
