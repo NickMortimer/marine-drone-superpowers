@@ -286,8 +286,17 @@ source. "Found by a model" means a detection at or above a score floor that is w
 "found" by some low-score detection. A small random sample of locations both found is adjudicated as well, to
 check the "both found, accepted" shortcut.
 
-**People.** The blind marks for a survey are made by someone who has not done the per-survey loop review on
-that survey, or are finished before that loop starts.
+**People, and two modes of use** *(confirmed by Nick)*.
+
+- **Test mode** (a survey used for the comparison): the blind marks are made by someone who has not seen that
+  survey through the model, i.e. has not done its per-survey loop review. The loop reviewer is the kind of
+  person who would do it in normal use, working to the same fixed review effort, so the test measures the
+  procedure as it will really be run.
+- **Normal use** (any other survey): there are no blind marks. One person runs the model, reviews, does the
+  per-survey round and reviews again; the aim is simply the best count for that survey. The seal still applies
+  to what flows back into the base model, not to who looks at what.
+
+The sealing page states both modes, so the independence rules are not read as a burden on everyday surveys.
 
 ## Left to the builder
 
