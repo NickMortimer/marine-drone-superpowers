@@ -8,7 +8,9 @@ reference.csv: image, x, y, group, status, source
                group  = subgroup to report (e.g. deep/surface)
                status = animal (default) or not_animal (someone looked: it is not the animal)
                source = who found it (human, a model, human+model_a); kept for your records, not used
-               Put every known animal in, whoever or whatever found it.
+               Put every known animal in, whoever or whatever found it, ONCE: when two sources
+               point at the same animal, merge them into one row (source human+model_a). The report
+               counts animal points within --grow px of each other so that doubles can be found.
 dets_*.csv:    image, x1, y1, x2, y2, score  one row per detection; the file stem names the run
                (folder/stem when two files share a stem). Runs named <recipe>_s1, <recipe>_s2 ...
                are seeds of one recipe: the report gives mean, min and max recall per recipe.
@@ -16,11 +18,15 @@ dets_*.csv:    image, x1, y1, x2, y2, score  one row per detection; the file ste
                empty x1..score, otherwise it can't be told apart from a frame the run never reached.
 
 An animal is found when an unused detection box, grown by --grow px on each side, contains it (highest
-score first). A detection that finds no known animal is either REVIEWED FALSE (its box contains a
-not_animal point) or UNREVIEWED (nobody has looked there). An unreviewed detection is never called a false
-alarm: it may be an animal nobody had found. Runs are matched on unmatched detections per frame (both
-kinds: the review load), and precision is given as a range, unreviewed all wrong to unreviewed all right.
-To score a human the same way, pass their marks as a run: a fixed-size box around each mark, score 1. Only images present in EVERY
+score first). A detection that finds no new animal is a DUPLICATE (its box holds only animals a
+higher-scoring box already found), REVIEWED FALSE (its box contains a not_animal point) or UNREVIEWED
+(nobody has looked there). An unreviewed detection is never called a false alarm: it may be an animal
+nobody had found. Runs are matched on all three per frame (the review load). Precision is a range:
+precision_min counts every unreviewed detection as wrong, precision_max counts every one as right;
+duplicates are left out of both.
+To score a human the same way, pass their marks as a run: a fixed-size box around each mark, score 1,
+AND one empty row for every frame they looked at and marked nothing in. Without those rows only the
+frames the human marked are compared, and the human appears to have missed nothing. Only images present in EVERY
 detection file are scored, so runs are always compared on the same frames; the report says how many,
 and how many reference points fell outside them. Image names must be written the same way in every file.
 Requires numpy, pandas.
@@ -37,6 +43,9 @@ import numpy as np
 import pandas as pd
 
 
+UNREVIEWED, REVIEWED_FALSE, DUPLICATE = 0, 1, 2
+
+
 def _inside(pts: pd.DataFrame, b, grow: float) -> np.ndarray:
     return ((pts.x >= b.x1 - grow) & (pts.x <= b.x2 + grow) & (pts.y >= b.y1 - grow) & (pts.y <= b.y2 + grow)).values
 
@@ -45,32 +54,36 @@ def match(ref: pd.DataFrame, det: pd.DataFrame, grow: float,
           neg: pd.DataFrame | None = None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """ref = known animals, neg = points reviewed as not an animal.
     Returns (score that found each ref point or -inf, score of each unmatched detection,
-    True for each unmatched detection that contains a neg point)."""
+    kind of each unmatched detection: UNREVIEWED, REVIEWED_FALSE (contains a neg point) or
+    DUPLICATE (contains only animals a higher-scoring box already found))."""
     found = np.full(len(ref), -np.inf)
-    fa, reviewed = [], []
+    fa, kind = [], []
     rpos = {img: g for img, g in ref.reset_index(drop=True).assign(_i=np.arange(len(ref))).groupby("image")}
     npos = {} if neg is None else {img: g for img, g in neg.groupby("image")}
     for img, d in det.sort_values("score", ascending=False).groupby("image", sort=False):
         r, n = rpos.get(img), npos.get(img)
         used = set()
         for _, b in d.iterrows():
-            hit = None
+            hit, on_animal = None, False
             if r is not None:
                 for i in r._i[_inside(r, b, grow)]:
+                    on_animal = True
                     if i not in used:
                         hit = i; break
             if hit is None:
                 fa.append(b.score)
-                reviewed.append(bool(n is not None and _inside(n, b, grow).any()))
+                kind.append(DUPLICATE if on_animal else
+                            REVIEWED_FALSE if n is not None and _inside(n, b, grow).any() else UNREVIEWED)
             else:
                 used.add(hit); found[hit] = b.score
-    return found, np.asarray(fa, dtype=float), np.asarray(reviewed, dtype=bool)
+    return found, np.asarray(fa, dtype=float), np.asarray(kind, dtype=int)
 
 
-def curve(found, fa, n_frames, fa_levels, reviewed=None):
+def curve(found, fa, n_frames, fa_levels, kind=None):
     """Recall at the lowest threshold whose unmatched detections per frame stay <= each level.
-    With reviewed (one flag per unmatched detection) each level also gets the counts of reviewed-false and
-    unreviewed detections and precision as a range (unreviewed all wrong .. unreviewed all right)."""
+    With kind (one per unmatched detection) each level also gets the counts of reviewed-false, unreviewed
+    and duplicate detections, and precision as a range: every unreviewed detection wrong .. every one right.
+    Duplicates (a second box on an animal already found) are left out of precision."""
     thr = np.unique(np.r_[found[np.isfinite(found)], fa])[::-1]
     out = {}
     for lvl in fa_levels:
@@ -80,16 +93,27 @@ def curve(found, fa, n_frames, fa_levels, reviewed=None):
                 break
             best = (float((found >= t).mean()) if len(found) else 0.0, float(t))
         res = {"recall": round(best[0], 3), "threshold": None if best[1] is None else round(best[1], 3)}
-        if reviewed is not None:
+        if kind is not None:
             t = np.inf if best[1] is None else best[1]
             tp = int((found >= t).sum())
-            rf = int(((fa >= t) & reviewed).sum())
-            un = int(((fa >= t) & ~reviewed).sum())
-            res.update(reviewed_false=rf, unreviewed=un,
-                       precision_min=round(tp / (tp + rf + un), 3) if tp + rf + un else None,
-                       precision_max=round(tp / (tp + rf), 3) if tp + rf else None)
+            rf, un, du = (int(((fa >= t) & (kind == k)).sum()) for k in (REVIEWED_FALSE, UNREVIEWED, DUPLICATE))
+            n = tp + rf + un
+            res.update(reviewed_false=rf, unreviewed=un, duplicates=du,
+                       precision_min=round(tp / n, 3) if n else None,
+                       precision_max=round((tp + un) / n, 3) if n else None)
         out[f"{lvl:g}"] = res
     return out
+
+
+def close_pairs(ref: pd.DataFrame, grow: float) -> int:
+    """Pairs of animal points in one image within grow px of each other in x and y: probably one animal
+    entered twice (once per source). Each such pair costs every run a miss."""
+    n = 0
+    for _, g in ref.groupby("image"):
+        x, y = g.x.values, g.y.values
+        near = (np.abs(x[:, None] - x[None, :]) <= grow) & (np.abs(y[:, None] - y[None, :]) <= grow)
+        n += int((near.sum() - len(g)) // 2)
+    return n
 
 
 SEED = re.compile(r"^(.+)[_-](?:s|seed)\d+$")
@@ -161,12 +185,13 @@ def main(argv=None) -> int:
     ref = ref[on_common & (status == "animal")]
     report = {"frames_compared": len(common), "reference_points": ref.group.value_counts().to_dict(),
               "reference_points_outside_compared_frames": n_animal - len(ref),
-              "not_animal_points": len(neg), "grow_px": a.grow, "runs": {}}
+              "not_animal_points": len(neg), "reference_points_closer_than_grow": close_pairs(ref, a.grow),
+              "grow_px": a.grow, "runs": {}}
     for name, d in runs.items():
         d = d[d.image.isin(common)]
         d = d[d.x1.notna()]  # rows with empty boxes only mark a frame as processed
-        found, fa, reviewed = match(ref, d, a.grow, neg)
-        res = {"all": curve(found, fa, len(common), a.fa, reviewed)}
+        found, fa, kind = match(ref, d, a.grow, neg)
+        res = {"all": curve(found, fa, len(common), a.fa, kind)}
         for g in sorted(set(ref.group) - {"all"}):  # with no group column every point is in "all"
             m = (ref.group == g).values
             res[g] = curve(found[m], fa, len(common), a.fa)

@@ -39,10 +39,16 @@ def test_pose_summary_per_flight():
     assert t.gsd_cm_median.tolist() == pytest.approx([1.0, 2.0])
 
 
-def test_pose_summary_prefers_h_and_works_without_flight():
+def test_pose_summary_uses_h_and_works_without_flight():
     pose = pd.DataFrame({"image": ["a"], "fx": [3700.0], "h_rel": [30.0], "h": [37.0]})
-    t = gsd.pose_summary(pose, dh=99.0)  # h already holds the corrected height; dh is ignored
+    t = gsd.pose_summary(pose)  # h already holds the corrected height
     assert t.gsd_cm_median.tolist() == pytest.approx([1.0]) and t.flight.tolist() == [0]
+
+
+def test_dh_with_a_pose_table_that_already_has_h_is_refused():
+    pose = pd.DataFrame({"image": ["a"], "fx": [3700.0], "h_rel": [30.0], "h": [30.0]})
+    with pytest.raises(ValueError, match="--dh"):
+        gsd.pose_summary(pose, dh=7.0)
 
 
 def test_pose_with_bad_height_is_refused():

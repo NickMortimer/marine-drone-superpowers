@@ -3,7 +3,7 @@
 
     python gsd.py --height 30 --dh 7 --fx 3700 --animal 0.5 1.0 [--tile 624]
     python gsd.py --height 30 --focal-mm 8.8 --sensor-mm 13.2 --image-width 5472 --animal 0.8
-    python gsd.py --pose-csv pose.csv [--dh 7] --animal 0.5 1.0      # per flight, from a pose table
+    python gsd.py --pose-csv pose.csv --animal 0.5 1.0               # GSD and animal size per flight
 
 GSD (metres per pixel) = height above the water / focal length in pixels.
 Animal size in pixels  = body length / GSD.
@@ -12,7 +12,8 @@ Animal size in pixels  = body length / GSD.
 its take-off point; add the correction with --dh (the direct-georeferencing skill shows how to find it).
 --animal is body length in metres: one value, or smallest and largest.
 --pose-csv is the table `georef.py pose` writes (columns image, fx, and h or h_rel; flight if present).
-With h present it is used as it is; otherwise h_rel + --dh.
+If the table has a column h (georef.py writes h = h_rel + its own --dh) it is used as it is and --dh here is
+refused; check that h already holds the corrected height. Without h, height is h_rel + --dh.
 
 Prints JSON: gsd_cm, animal_px_min/max, tile_m (ground width of one tile) and min_overlap_px (tiles must
 overlap by at least the largest animal, so every animal is whole in at least one tile).
@@ -58,6 +59,9 @@ def pose_summary(pose: pd.DataFrame, dh: float = 0.0) -> pd.DataFrame:
     """GSD per flight: photos, median height, median / smallest / largest GSD in cm."""
     if "fx" not in pose or not ({"h", "h_rel"} & set(pose.columns)):
         raise ValueError("pose table needs columns fx and h (or h_rel)")
+    if "h" in pose and dh:
+        raise ValueError("the pose table already has a column h (height used for projection), so --dh would be "
+                         "ignored: drop --dh if h is already corrected, or remove the h column to use h_rel + --dh")
     h = pose["h"] if "h" in pose else pose["h_rel"] + dh
     if not ((h > 0).all() and (pose["fx"] > 0).all()):
         raise ValueError("pose table has a height or focal length that is not greater than zero")
@@ -69,7 +73,7 @@ def pose_summary(pose: pd.DataFrame, dh: float = 0.0) -> pd.DataFrame:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--height", type=float, help="recorded height in metres")
+    ap.add_argument("--height", type=float, help="recorded height in metres (add --dh to get height above the water)")
     ap.add_argument("--dh", type=float, default=0.0, help="metres added to the recorded height")
     ap.add_argument("--fx", type=float, help="focal length in pixels")
     ap.add_argument("--focal-mm", type=float)

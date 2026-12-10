@@ -6,12 +6,13 @@ better without spoiling it.
 ## Seal and split before any training code exists
 
 The paper compares the model with a human on surveys the model has never learned from. **The seal is about
-information flow, not folder access: nothing learned from a sealed survey may reach the model, or any choice made
-about the model, until the comparison is run.**
+information flow, not folder access: nothing learned from a sealed survey may reach the base model, or any
+choice made about the procedure, until that survey is retired into training.** (The one declared exception,
+a small round of learning *within* a survey that stays in that survey, is [below](#per-survey-learning-on-a-sealed-survey).)
 
 | Feeds back into the model (never) | Does not feed back (allowed, logged, owner's decision) |
 |---|---|
-| Training or validating on sealed photos, marks, crops, thumbnails, old detections, or weights from a model trained on them | Running the **frozen procedure** on sealed surveys for the comparison itself |
+| Training or validating the **base model** on sealed photos, marks, crops, thumbnails, old detections, or weights from a model trained on them | Running the **frozen procedure** on sealed surveys for the comparison itself |
 | Choosing a checkpoint, threshold, recipe or "which model to publish" from sealed results | Using a frozen model's scores only to **select** photos or slices for blind human review (record each one's chance of selection; reviewers never see boxes or scores) |
 | Steering the training set from sealed facts ("the sealed surveys are mostly deep turtles, add deep turtles"), including counts, summaries and plots an agent prints in passing | **Releasing** a survey from the sealed set for development: recorded, never trained on, never counted as blind again |
 

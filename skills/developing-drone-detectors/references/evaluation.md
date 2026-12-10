@@ -12,7 +12,7 @@ A single number at a fixed confidence threshold is not a comparison: runs sit at
 | Compare **recall at a matched rate of unmatched detections per frame** (detections with no known animal under them; e.g. 0.5, 1, 2, 3), from the full threshold sweep | A run with more blanks or harder negatives is less confident; at a fixed 0.5 it looks worse while being better at every matched rate |
 | Report recall **per subgroup** (surface/deep, substrate, size, survey) | An overall number hides the group that matters |
 | Score every run on **the same frames** | Frames still copying, a crashed predict, a skipped folder: recall moves several points |
-| **≥ 2 seeds per recipe** before claiming a gain | Seed-to-seed spread of 5–10 recall points on a few hundred targets is normal and larger than most recipe changes |
+| **≥ 2 seeds per recipe** before claiming a gain | On one survey with a few hundred targets, two seeds of one recipe differed by 4–7 recall points, more than most recipe changes |
 | Match point marks with a fixed rule (box grown a few px contains the point, one point per box) | Same rule for every run, written in the script |
 
 `scripts/recall_at_fa.py reference.csv poly_s1.csv poly_s2.csv box_s1.csv ...` does all five (common frames
@@ -46,11 +46,19 @@ has pointed at is in one of three states:
   the `source` column (`human`, `model_a`, `human+model_a`).
 - A detection on a location nobody has reviewed is **unreviewed, never a false alarm**. `recall_at_fa.py`
   reports `reviewed_false` and `unreviewed` separately, and precision as a range: `precision_min` (every
-  unreviewed detection wrong) to `precision_max` (every one right). Adjudicate to close the range.
-- Runs are still matched on **detections that match no known animal, per frame** (reviewed false plus
-  unreviewed). That is the review load, and it never calls an unreviewed find wrong.
+  unreviewed detection wrong) to `precision_max` (every one right). Adjudicate to close the range. A second
+  box on an animal already found is counted as `duplicates` and left out of precision. These fields are
+  reported for all animals together, not per group.
+- **One row per animal per photo.** When two sources point at the same animal, merge them into one row
+  (`source` = `human+model_a`); two rows for one animal cost every run, and the human, a miss. The report's
+  `reference_points_closer_than_grow` counts animal points lying within `--grow` pixels of each other.
+- Runs are still matched on **detections that find no new animal, per frame** (reviewed false, unreviewed
+  and duplicates). That is the review load, and it never calls an unreviewed find wrong.
 - **The human is scored against the same reference.** An animal only a model found is a human miss. Pass the
-  human's marks as a run: a fixed-size box around each mark, score 1.
+  human's marks as a run: a fixed-size box around each mark, score 1, **plus one empty row for every frame
+  they looked at and marked nothing in**. Without those rows only the frames the human marked are compared and
+  the human appears to have missed nothing; check `frames_compared` in the report. A human has one operating
+  point, so read their recall at a level above their own rate of unmatched marks per frame.
 - **The reference has a version.** When it grows, rescore every run and the human on the new version. Never
   compare numbers from two versions.
 

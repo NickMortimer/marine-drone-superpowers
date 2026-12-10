@@ -19,7 +19,7 @@ Only open surveys feed any of this. Marks, crops and detections from sealed surv
 1. **Measure it first.** Run it on a pipeline-test survey and score it like any run
    ([evaluation.md](evaluation.md)). It costs an hour and no labels.
 2. **Use it whatever the score.** On one survey, one borrowed model found 11% of deep and 43% of surface
-   turtles at its lowest threshold. That is the model, not its threshold or its review. It still helped:
+   turtles at its lowest threshold, so a lower threshold would not have rescued it. It still helped:
    - as a **finder**: every animal it finds is a label you did not have;
    - as a **second reference**: its confirmed detections included animals the human marks missed;
    - as a source of **hard negatives**: detections a reviewer rejected.
@@ -35,10 +35,13 @@ One survey and one borrowed model: another may do far better. That is why step 1
   your sealed surveys; nothing has been measured on whether it helps, so treat it as a recipe to compare
   against general weights with two seeds.
 - **A first model is useful sooner than you expect.** One overnight trial on a few hundred outlined turtles,
-  no blank tiles, found 22 of 23 surface and 57 of 119 deep marks at threshold 0.5, with 12.6 unmatched
-  detections per frame: useless as a counter, good as a finder for the next round of labels.
+  no blank tiles, scored on the part of one survey then available, found 22 of 23 surface and 57 of 119 deep
+  marks at threshold 0.5, with 12.6 unmatched detections per frame: useless as a counter, good as a finder for
+  the next round of labels.
 
 ## Quantity before polish
+
+All from one pipeline-test survey (2,316 frames, 366 deep and 166 surface turtle marks):
 
 - **Rough boxes in quantity beat careful outlines.** Adding about 3,700 thumbnail boxes, with no outlining, to
   a set of 266 outlined turtles raised deep recall from 24% to 37% at about 0.66 unmatched detections per

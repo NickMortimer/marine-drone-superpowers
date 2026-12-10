@@ -106,7 +106,7 @@ def test_unreviewed_and_reviewed_false_are_separated(tmp_path, capsys):
               + MISS.format("f1", 0.6))     # nothing known there: unreviewed
     lvl = run(tmp_path, capsys, ref, [d], "--fa", "1")["runs"]["a"]["all"]["1"]
     assert (lvl["recall"], lvl["reviewed_false"], lvl["unreviewed"]) == (1.0, 1, 1)
-    assert lvl["precision_min"] == 0.5 and lvl["precision_max"] == pytest.approx(0.667, abs=1e-3)
+    assert lvl["precision_min"] == 0.5 and lvl["precision_max"] == 0.75
 
 
 def test_not_animal_rows_are_not_recall_targets(tmp_path, capsys):
@@ -148,3 +148,35 @@ def test_only_not_animal_rows_on_compared_frames_is_not_a_name_mismatch(tmp_path
     d = write(tmp_path / "a.csv", HEAD + MISS.format("f1", 0.9))
     lvl = run(tmp_path, capsys, ref, [d])["runs"]["a"]["all"]["1"]
     assert (lvl["recall"], lvl["reviewed_false"], lvl["precision_max"]) == (0.0, 1, 0.0)
+
+
+def test_precision_max_counts_every_unreviewed_detection_as_right(tmp_path, capsys):
+    ref = write(tmp_path / "ref.csv", "image,x,y,status\nf1,10,10,animal\nf1,105,105,not_animal\n")
+    d = write(tmp_path / "a.csv", HEAD + HIT.format("f1", 0.9) + MISS.format("f1", 0.8)
+              + "".join("f1,{0},{0},{1},{1},0.7\n".format(300 + 30 * k, 310 + 30 * k) for k in range(8)))
+    lvl = run(tmp_path, capsys, ref, [d], "--fa", "20")["runs"]["a"]["all"]["20"]
+    assert (lvl["reviewed_false"], lvl["unreviewed"]) == (1, 8)
+    assert (lvl["precision_min"], lvl["precision_max"]) == (0.1, 0.9)
+
+
+def test_second_box_on_a_found_animal_is_a_duplicate_not_unreviewed(tmp_path, capsys):
+    ref = write(tmp_path / "ref.csv", "image,x,y\nf1,10,10\n")
+    d = write(tmp_path / "a.csv", HEAD + HIT.format("f1", 0.9) + "f1,6,6,16,16,0.8\n")
+    lvl = run(tmp_path, capsys, ref, [d], "--fa", "1")["runs"]["a"]["all"]["1"]
+    assert (lvl["duplicates"], lvl["unreviewed"], lvl["reviewed_false"]) == (1, 0, 0)
+    assert (lvl["precision_min"], lvl["precision_max"]) == (1.0, 1.0)
+
+
+def test_reference_points_that_may_be_one_animal_are_counted(tmp_path, capsys):
+    ref = write(tmp_path / "ref.csv", "image,x,y,source\nf1,10,10,human\nf1,11,10,model_a\nf1,500,500,human\n")
+    d = write(tmp_path / "a.csv", HEAD + HIT.format("f1", 0.9))
+    assert run(tmp_path, capsys, ref, [d])["reference_points_closer_than_grow"] == 1
+
+
+def test_human_run_needs_a_row_for_every_frame_looked_at(tmp_path, capsys):
+    ref = write(tmp_path / "ref.csv", "image,x,y\n" + "".join(f"f{i},10,10\n" for i in range(10)))
+    model = write(tmp_path / "model.csv", HEAD + "".join(HIT.format(f"f{i}", 0.9) for i in range(10)))
+    human = write(tmp_path / "human.csv", HEAD + HIT.format("f0", 1) + HIT.format("f1", 1)
+                  + "".join(EMPTY.format(f"f{i}") for i in range(2, 10)))
+    r = run(tmp_path, capsys, ref, [model, human])
+    assert r["frames_compared"] == 10 and r["runs"]["human"]["all"]["1"]["recall"] == 0.2

@@ -27,7 +27,7 @@ overlap needed. Tally animal size in pixels per survey before pooling surveys.
 
 ### 2. Set the split and the seal, before any training code exists
 Surveys a human counted, which the paper compares against, are sealed: nothing learned from them may reach the
-model or a choice about it. Split by **site**, not photo or survey: the same animal is in overlapping photos,
+base model or a choice about the procedure. Split by **site**, not photo or survey: the same animal is in overlapping photos,
 the next flight line, and the same place on other days. Keep pipeline-test surveys (well marked, never trained
 on) for development; their numbers are development numbers. Divide the sealed surveys into tranches now.
 → [references/sealing-and-comparison.md](references/sealing-and-comparison.md)

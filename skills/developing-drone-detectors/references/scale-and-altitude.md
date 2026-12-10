@@ -14,8 +14,10 @@ python scripts/gsd.py --height 40 --dh 6 --fx 3650 --animal 0.5 1.1 --tile 640
 {"gsd_cm": 1.26, "animal_px_min": 40, "animal_px_max": 87, "tile_m": 8.07, "min_overlap_px": 87}
 ```
 
-`python scripts/gsd.py --pose-csv pose.csv --dh 6 --animal 0.5 1.1` gives the same per flight from the pose
-table that the **direct-georeferencing** skill writes, so a survey flown at mixed heights shows up.
+`python scripts/gsd.py --pose-csv pose.csv --animal 0.5 1.1` gives GSD and animal size in pixels per flight
+from the pose table that the **direct-georeferencing** skill writes, so a survey flown at mixed heights shows
+up. That table's `h` column must already hold the corrected height (write it with the height correction
+applied); the script refuses `--dh` when `h` is present rather than quietly ignoring it.
 
 ## Height above the water is not the recorded altitude
 
@@ -31,7 +33,7 @@ vertical datum, or the drift of the same animal between overlapping photos) and 
 | Tiles | Cut at native resolution. Never shrink a whole survey photo to the model's input: a 60 px animal becomes a few pixels. |
 | Tile overlap | At least the largest animal in pixels (`min_overlap_px`), so every animal is whole in at least one tile. |
 | Boxes from point marks | A square of the expected body length in pixels plus a margin, centred on the mark. *(Practice, not measured: a margin of about a quarter of the body length each side allows for marks placed off-centre.)* |
-| Smallest animal a survey can show | Do not quote a pixel threshold. Put animal size in pixels into the subgroups you report recall by, and let the size-group recall say where detection stops. (One training set: boxes under 16 px were about 2% of boxes and were label noise.) |
+| Smallest animal a survey can show | Do not quote a pixel threshold. Put animal size in pixels into the subgroups you report recall by, and let the size-group recall say where detection stops. (One training set: boxes under 16 px were about 2% of thumbnail boxes and were treated as label noise.) |
 | Tilted camera | GSD changes across a tilted frame. Record tilt per photo and report it as a subgroup. |
 
 ## Pooling surveys flown at different heights or with different cameras
