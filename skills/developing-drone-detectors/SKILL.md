@@ -51,6 +51,14 @@ The next model cannot be built from what that result showed and then scored on t
    comparison of models and human on surveys none of them has seen.
 5. New field surveys with new human marks refill the sealed set.
 
+**Several candidates on one tranche.** Freezing several models and running them together is sound and uses a
+tranche well, if before the run you write down the list of candidates and which one is the **primary** model
+(chosen on the pipeline-test surveys). Report every candidate. If instead the winner is picked from the sealed
+result, its score is biased upward (the best of several is partly luck, more so with many close candidates):
+say so, or pick the winner on one part of the tranche and report it on the other. When slices for blind human
+review are selected by model score, select from all candidates' detections together (or by a rule that uses no
+model), so the human marks do not favour the model that chose where people looked.
+
 With no tranche left, a later model scored on spent surveys is reported as such, with the number of earlier
 looks at them stated.
 
