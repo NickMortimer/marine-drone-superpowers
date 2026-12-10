@@ -87,7 +87,7 @@ def test_cli_prints_json(capsys):
 
 - [ ] **Step 3: Implement `gsd.py`** with the signatures above. Rounding: `gsd_cm` to 2 decimals, pixel sizes to the nearest integer (`round`), `tile_m` to 2 decimals, `min_overlap_px` = `animal_px_max`. `pose_summary` uses column `h` if present, else `h_rel + dh`; groups by `flight` if present, else one group numbered 0. The CLI with `--pose-csv` prints `{"flights": [...rows...], "animal_px": {flight: [min, max]}}`. Module docstring states the formula, that height means height above the water (link in words to the direct-georeferencing skill), and that a tilted camera has a GSD that varies across the frame, which this script does not model.
 
-- [ ] **Step 4: Run and see them pass.** Run: `... -m pytest tests -q`. Expected: 14 passed.
+- [ ] **Step 4: Run and see them pass.** Run: `... -m pytest tests -q`. Expected: 16 passed.
 
 - [ ] **Step 5: Commit** `feat(detectors): gsd.py - ground sample distance and animal size in pixels`.
 
@@ -152,7 +152,7 @@ def test_source_column_is_accepted_and_ignored(tmp_path, capsys):
 
 - [ ] **Step 3: Implement.** Split the reference into `animal` and `not_animal` after reading; `curve` takes the reviewed flags and adds the four fields when called for `"all"`; update the module docstring (new columns; "a detection on a location nobody has reviewed is unreviewed, never a false alarm"; how to score the human: pass their marks as a run, a fixed-size box around each mark with score 1).
 
-- [ ] **Step 4: Run the whole suite.** Expected: 20 passed.
+- [ ] **Step 4: Run the whole suite.** Expected: 22 passed.
 
 - [ ] **Step 5: Commit** `feat(detectors): recall_at_fa separates reviewed-false from unreviewed detections`.
 
@@ -208,7 +208,7 @@ def test_source_column_is_accepted_and_ignored(tmp_path, capsys):
 - [ ] **Step 2: Check length and links.** `wc -l skills/developing-drone-detectors/SKILL.md` gives 130 or fewer. Every `references/*.md` and `scripts/*.py` named in the page exists: `grep -o -E "(references|scripts)/[a-z_.-]+" skills/developing-drone-detectors/SKILL.md | sort -u | while read f; do test -f skills/developing-drone-detectors/$f || echo MISSING $f; done` prints nothing. Description length under 1024 characters.
 - [ ] **Step 3: README row and version.** The row names the ordered path, scale, first labels, the living reference, and both scripts.
 - [ ] **Step 4: Build and inspect.** Run `./build.sh` then `unzip -l dist/developing-drone-detectors.skill`; expect `SKILL.md`, five files under `references/`, two under `scripts/`, no `__pycache__`.
-- [ ] **Step 5: Run all tests** (20 passed) and **commit** `feat(detectors): ordered fast path with reference pages (0.7.0)`.
+- [ ] **Step 5: Run all tests** (22 passed) and **commit** `feat(detectors): ordered fast path with reference pages (0.7.0)`.
 
 ---
 
