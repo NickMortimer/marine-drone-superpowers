@@ -94,3 +94,57 @@ def test_seeds_of_one_recipe_are_summarised(tmp_path, capsys, ref):
     assert poly["runs"] == ["poly_s1", "poly_s2"]
     assert poly["all"]["1"] == {"mean": pytest.approx(0.667, abs=2e-3), "min": 0.333, "max": 1.0}
     assert r["recipes"]["box"]["runs"] == ["box"]
+
+
+NEG_REF = "image,x,y,group,status\nf1,10,10,deep,animal\nf2,10,10,surface,\nf3,105,105,,not_animal\n"
+
+
+def test_unreviewed_and_reviewed_false_are_separated(tmp_path, capsys):
+    ref = write(tmp_path / "ref.csv", NEG_REF)
+    d = write(tmp_path / "a.csv", HEAD + HIT.format("f1", 0.9) + HIT.format("f2", 0.8)
+              + MISS.format("f3", 0.7)      # contains the not_animal point at (105, 105): reviewed false
+              + MISS.format("f1", 0.6))     # nothing known there: unreviewed
+    lvl = run(tmp_path, capsys, ref, [d], "--fa", "1")["runs"]["a"]["all"]["1"]
+    assert (lvl["recall"], lvl["reviewed_false"], lvl["unreviewed"]) == (1.0, 1, 1)
+    assert lvl["precision_min"] == 0.5 and lvl["precision_max"] == pytest.approx(0.667, abs=1e-3)
+
+
+def test_not_animal_rows_are_not_recall_targets(tmp_path, capsys):
+    ref = write(tmp_path / "ref.csv", NEG_REF)
+    d = write(tmp_path / "a.csv", HEAD + HIT.format("f1", 0.9) + HIT.format("f2", 0.8) + EMPTY.format("f3"))
+    r = run(tmp_path, capsys, ref, [d])
+    assert r["reference_points"] == {"deep": 1, "surface": 1} and r["not_animal_points"] == 1
+    assert r["runs"]["a"]["all"]["1"]["recall"] == 1.0
+
+
+def test_box_with_animal_and_not_animal_finds_the_animal(tmp_path, capsys):
+    ref = write(tmp_path / "ref.csv", "image,x,y,status\nf1,10,10,animal\nf1,12,12,not_animal\n")
+    d = write(tmp_path / "a.csv", HEAD + HIT.format("f1", 0.9))
+    lvl = run(tmp_path, capsys, ref, [d])["runs"]["a"]["all"]["1"]
+    assert (lvl["recall"], lvl["reviewed_false"], lvl["unreviewed"]) == (1.0, 0, 0)
+
+
+def test_unknown_status_stops_the_run(tmp_path, capsys):
+    ref = write(tmp_path / "ref.csv", "image,x,y,status\nf1,10,10,Not_Animal\n")
+    d = write(tmp_path / "a.csv", HEAD + HIT.format("f1", 0.9))
+    with pytest.raises(SystemExit, match="Not_Animal"):
+        run(tmp_path, capsys, ref, [d])
+
+
+def test_reference_without_status_reports_all_unmatched_as_unreviewed(tmp_path, capsys, ref):
+    d = write(tmp_path / "a.csv", HEAD + HIT.format("f1", 0.9) + MISS.format("f1", 0.8) + EMPTY.format("f2") + EMPTY.format("f3"))
+    lvl = run(tmp_path, capsys, ref, [d])["runs"]["a"]["all"]["1"]
+    assert (lvl["reviewed_false"], lvl["unreviewed"], lvl["precision_max"]) == (0, 1, 1.0)
+
+
+def test_source_column_is_accepted_and_ignored(tmp_path, capsys):
+    ref = write(tmp_path / "ref.csv", "image,x,y,source\nf1,10,10,human+model_a\n")
+    d = write(tmp_path / "a.csv", HEAD + HIT.format("f1", 0.9))
+    assert run(tmp_path, capsys, ref, [d])["runs"]["a"]["all"]["1"]["recall"] == 1.0
+
+
+def test_only_not_animal_rows_on_compared_frames_is_not_a_name_mismatch(tmp_path, capsys):
+    ref = write(tmp_path / "ref.csv", "image,x,y,status\nf1,105,105,not_animal\n")
+    d = write(tmp_path / "a.csv", HEAD + MISS.format("f1", 0.9))
+    lvl = run(tmp_path, capsys, ref, [d])["runs"]["a"]["all"]["1"]
+    assert (lvl["recall"], lvl["reviewed_false"], lvl["precision_max"]) == (0.0, 1, 0.0)
